@@ -10,7 +10,7 @@ import { encryptionProblem, KEY_VARIABLES } from "./server/secrets";
  * everybody sees and changes only what Planka lets them.
  */
 export default definePlugin({
-	id: "app-planka",
+	id: "mailflare-app-planka",
 	version: "1.0.0",
 	mailflare: ">=0.6.5",
 	name: "Planka",

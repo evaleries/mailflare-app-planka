@@ -21,7 +21,7 @@ export function PlankaProblem({ error, onRetry }: { error: Error; onRetry: () =>
 	return (
 		<div className="space-y-3">
 			<Alert tone={state ? "warning" : "danger"} role="alert">{replace.error?.message ?? error.message}</Alert>
-			{state === "off" && user?.isPrimaryAdmin && <Button asChild size="sm"><Link href="/updates/app-planka/settings">{t("setUp")}</Link></Button>}
+			{state === "off" && user?.isPrimaryAdmin && <Button asChild size="sm"><Link href="/updates/mailflare-app-planka/settings">{t("setUp")}</Link></Button>}
 			{state === "key_exists" && <Button type="button" size="sm" disabled={replace.isPending} onClick={() => void askReplace()}>{t("replaceKey")}</Button>}
 			{state !== "off" && state !== "key_exists" && <Button type="button" variant="outline" size="sm" onClick={onRetry}>{t("retry")}</Button>}
 		</div>

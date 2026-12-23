@@ -8,7 +8,7 @@ import type { CardDraft, CardLink, Connection, Person } from "./types";
  * This app's records in Mailflare's plugin storage. Assistant tools and account events receive the environment and no
  * `ctx.storage`, so every caller goes through here; the rows have the same shape as the ones `ctx.storage` writes.
  */
-const PLUGIN_ID = "app-planka";
+const PLUGIN_ID = "mailflare-app-planka";
 /** A connection attempt that never finished (the server stopped half way) may be taken over after this long. */
 const CLAIM_MS = 60_000;
 const DRAFT_MS = 24 * 60 * 60 * 1000;

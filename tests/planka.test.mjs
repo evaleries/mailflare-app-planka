@@ -3,16 +3,16 @@ import test from "node:test";
 import { loadApp } from "../../../tests/helpers/real-db.mjs";
 import { fakePlanka, PLANKA } from "./fake-planka.mjs";
 
-const { app, newDatabase } = await loadApp("app-planka", `
+const { app, newDatabase } = await loadApp("mailflare-app-planka", `
 	export { dispatchPluginRoute } from "./src/lib/plugins/routes.ts";
 	export { emitAccountEvent } from "./src/lib/apps/registers.ts";
 	export { activeTools } from "./src/lib/tools/registry.ts";
 	export { createSession } from "./src/lib/auth/session.ts";
-	export { encryptionProblem, seal, unseal } from "./packages/plugin-app-planka/src/server/secrets.ts";
-	export { cardTitle } from "./packages/plugin-app-planka/src/server/email-utils.ts";
+	export { encryptionProblem, seal, unseal } from "./packages/plugin-mailflare-app-planka/src/server/secrets.ts";
+	export { cardTitle } from "./packages/plugin-mailflare-app-planka/src/server/email-utils.ts";
 `, { mocks: {
 	"next/headers": 'export const cookies = async () => ({ get: (name) => (name === "ep_session" && globalThis.plankaTestCookie ? { name, value: globalThis.plankaTestCookie } : undefined), getAll: () => [], set() {}, delete() {} }); export const headers = async () => new Headers();',
-	"@/plugins/generated": 'import planka from "./packages/plugin-app-planka/src/index.ts"; export const plugins = [planka];',
+	"@/plugins/generated": 'import planka from "./packages/plugin-mailflare-app-planka/src/index.ts"; export const plugins = [planka];',
 	"@/plugins/generated-video": "export const videoProviders = [];",
 	"@/plugins/generated-mail": "export const mailConnectors = [];",
 } });
@@ -43,8 +43,8 @@ async function setup(t, { variables = { PLUGIN_ENCRYPTION_KEY: "a-key-only-for-t
 	const sessions = Object.fromEntries(await Promise.all(Object.keys(accounts).map(async (id) => [id, await app.createSession(env, id)])));
 	async function call(who, method, path, body) {
 		globalThis.plankaTestCookie = sessions[who];
-		const request = new Request(`http://localhost/api/plugins/app-planka/${path}`, { method, headers: { origin: "http://localhost" }, body: body && JSON.stringify(body) });
-		const response = await app.dispatchPluginRoute(env, request, "app-planka", path.split("/"));
+		const request = new Request(`http://localhost/api/plugins/mailflare-app-planka/${path}`, { method, headers: { origin: "http://localhost" }, body: body && JSON.stringify(body) });
+		const response = await app.dispatchPluginRoute(env, request, "mailflare-app-planka", path.split("/"));
 		return { status: response.status, data: await response.json() };
 	}
 	const adminKey = planka.makeKey(accounts.boss);

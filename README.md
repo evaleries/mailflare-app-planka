@@ -1,6 +1,6 @@
 # Planka
 
-[![Version](https://img.shields.io/github/v/release/evaleries/coworkinc-app-planka)](https://github.com/evaleries/coworkinc-app-planka/releases)
+[![Version](https://img.shields.io/github/v/release/evaleries/mailflare-app-planka)](https://github.com/evaleries/mailflare-app-planka/releases)
 
 Your [Planka](https://github.com/plankanban/planka) boards in the app menu, and cards made from emails. An app for [Mailflare](https://github.com/coworkinc/mailflare).
 
@@ -28,9 +28,9 @@ It needs Mailflare 0.6.5 or later and Planka 2.1 or later on a public `https://`
 
    ```json
    {
-     "entry": "app-planka",
+     "entry": "mailflare-app-planka",
      "plugins": {
-       "evaleries/coworkinc-app-planka": "1.0.0",
+       "evaleries/mailflare-app-planka": "1.0.0",
        "app-email": "1.0.4",
        "app-contacts": "1.0.2",
        "app-drive": "1.0.3",
@@ -51,7 +51,7 @@ It needs Mailflare 0.6.5 or later and Planka 2.1 or later on a public `https://`
 1. In your Mailflare's `mailflare.config.json`, add this line inside `plugins`:
 
    ```json
-   "evaleries/coworkinc-app-planka": "1.0.0"
+   "evaleries/mailflare-app-planka": "1.0.0"
    ```
 
    If `plugins` is empty, every official plugin is built. Add the ones you use first, or the new line would leave them out.
@@ -85,10 +85,10 @@ It does not turn incoming emails into cards by itself, and it does not send Plan
 
 ## Work on it
 
-Clone this repository into `packages/plugin-app-planka` of a Mailflare checkout. A folder with `.git` is never replaced. Run the tests from Mailflare's folder:
+Clone this repository into `packages/plugin-mailflare-app-planka` of a Mailflare checkout. A folder with `.git` is never replaced, and `mailflare.config.json` there has to name it without the owner: `"mailflare-app-planka": "1.0.0"`. Run the tests from Mailflare's folder:
 
 ```bash
-node --test packages/plugin-app-planka/tests/*.test.mjs
+node --test packages/plugin-mailflare-app-planka/tests/*.test.mjs
 ```
 
 Planka is a project of its own and is not connected to this app.
