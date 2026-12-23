@@ -63,7 +63,7 @@ It needs Mailflare 0.6.5 or later and Planka 2.1 or later on a public `https://`
 
 | Setting | What it is |
 | --- | --- |
-| `PLUGIN_ENCRYPTION_KEY` | A long random text (16 characters or more) that encrypts the Planka keys. Without it, `MCP_ENCRYPTION_KEY` or `MAILFLARE_ENCRYPTION_KEY` is used if you have one. If you change it, connect Planka again |
+| `PLUGIN_ENCRYPTION_KEY` | A long random text (16 characters or more) that encrypts the Planka keys. Without it, `MCP_ENCRYPTION_KEY` is used if you have one, and on Cloudflare and Vercel also `MAILFLARE_ENCRYPTION_KEY`. If you change it, connect Planka again |
 
 ## Connect Planka
 
