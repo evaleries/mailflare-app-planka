@@ -34,7 +34,7 @@ export const plankaTools: ToolEntry[] = [
 		name: "list_planka_boards",
 		description: "List the Planka (task board) boards the user can open, with their project.",
 		inputSchema: z.object({}),
-		run: async ({ env, user }: ToolRunContext) => ({ boards: await asPerson(env, user, listBoards) }),
+		run: async ({ env, user }: ToolRunContext) => ({ boards: (await asPerson(env, user, listBoards)).map(({ id, name, project, canEdit }) => ({ id, name, project, canEdit })) }),
 	},
 	{
 		name: "find_planka_cards",

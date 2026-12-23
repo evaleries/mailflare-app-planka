@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState, type ReactNode } from "react";
+import { AppToaster } from "@mailflare/plugin-sdk/host/components/app-toaster";
 import { AuthGuard } from "@mailflare/plugin-sdk/host/components/auth/auth-guard";
 import { useBranding } from "@mailflare/plugin-sdk/host/components/branding-provider";
 import { MailboxProvider } from "@mailflare/plugin-sdk/host/components/mailbox-provider";
@@ -37,6 +38,7 @@ export default function PlankaLayout({ children }: { children: ReactNode }) {
 							<MailboxSelector />
 						</div>
 					</header>
+					<AppToaster />
 					<main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto focus:outline-none"><Suspense fallback={null}>{children}</Suspense></main>
 				</div>
 			</MailboxProvider>

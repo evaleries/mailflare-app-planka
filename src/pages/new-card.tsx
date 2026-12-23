@@ -13,7 +13,7 @@ import type { CardDraft } from "../types";
 export default function NewCardPage() {
 	const t = useStrings();
 	const draftId = useSearchParams().get("draft") ?? "";
-	const [created, setCreated] = useState<{ url: string } | null>(null);
+	const [created, setCreated] = useState<{ id: string; boardId: string } | null>(null);
 	const draft = usePlanka<CardDraft>(`drafts/${encodeURIComponent(draftId)}`, { enabled: !!draftId });
 
 	return (
@@ -23,7 +23,7 @@ export default function NewCardPage() {
 				<div className="space-y-4">
 					<Alert tone="success" role="status">{t("created")}</Alert>
 					<div className="flex gap-2">
-						<Button asChild><a href={created.url} target="_blank" rel="noopener noreferrer">{t("openCard")}</a></Button>
+						<Button asChild><Link href={`/planka/${created.boardId}?card=${created.id}`}>{t("openCard")}</Link></Button>
 						<Button asChild variant="ghost"><Link href="/planka">{t("backToBoards")}</Link></Button>
 					</div>
 				</div>

@@ -3,9 +3,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Checkbox, EmptyState, Field, formatUserDate, InfoRow, Input, Select, SkeletonRows, Textarea } from "@mailflare/plugin-sdk/ui";
-import type { Board, BoardSummary, NewCard } from "../types";
-import { api, plankaKey, usePlanka } from "./api";
+import type { NewCard } from "../types";
+import { api, refreshCards, usePlanka } from "./api";
 import { dayToIso, isoToDay, readLastPlace, saveLastPlace } from "./card-utils";
+import { PlaceFields, usePlace } from "./place-fields";
 import { PlankaProblem } from "./planka-problem";
 import { useStrings } from "./use-strings";
 
@@ -16,7 +17,7 @@ export type CardFormProps = {
 	messageId?: string | null;
 	/** The emails of its conversation, to choose another one. */
 	emails?: { id: string; sender: string; createdAt: string }[];
-	onCreated: (card: { id: string; url: string }) => void;
+	onCreated: (card: { id: string; boardId: string }) => void;
 	onCancel?: () => void;
 };
 
@@ -27,27 +28,22 @@ export function CardForm({ initial = {}, messageId = null, emails = [], onCreate
 	const [last] = useState(readLastPlace);
 	const [typedName, setTypedName] = useState(initial.name ?? null);
 	const [description, setDescription] = useState(initial.description ?? "");
-	const [day, setDay] = useState(isoToDay(initial.dueDate ?? null));
+	const [day, setDay] = useState(() => isoToDay(initial.dueDate ?? null));
 	const [emailId, setEmailId] = useState(messageId);
 	const [includeText, setIncludeText] = useState(true);
-	const [chosenBoard, setChosenBoard] = useState(initial.boardId ?? null);
-	const [chosenList, setChosenList] = useState(initial.listId ?? null);
+	const [chosen, setChosen] = useState<{ boardId?: string | null; listId?: string | null }>(initial);
 
 	const title = usePlanka<{ title: string }>(`emails/${encodeURIComponent(emailId ?? "")}/title`, { enabled: !!emailId && typedName === null });
 	const name = typedName ?? title.data?.title ?? "";
-	const boards = usePlanka<BoardSummary[]>("boards");
-	const editable = boards.data?.filter((entry) => entry.canEdit) ?? [];
-	const boardId = [chosenBoard, last?.boardId].find((id) => editable.some((entry) => entry.id === id)) ?? editable[0]?.id ?? "";
-	const board = usePlanka<Board>(`boards/${boardId}`, { enabled: !!boardId });
-	const lists = board.data?.lists ?? [];
-	const listId = [chosenList, last?.listId].find((id) => lists.some((entry) => entry.id === id)) ?? lists[0]?.id ?? "";
+	const place = usePlace([chosen, last]);
+	const { boards, editable, board, boardId, listId } = place;
 
 	const create = useMutation({
-		mutationFn: (card: NewCard) => api<{ id: string; url: string }>("cards", "POST", card),
-		onSuccess: (card, used) => {
+		mutationFn: (card: NewCard) => api<{ id: string }>("cards", "POST", card),
+		onSuccess: ({ id }, used) => {
 			saveLastPlace(used);
-			void queryClient.invalidateQueries({ queryKey: plankaKey(`boards/${used.boardId}`) });
-			onCreated(card);
+			void refreshCards(queryClient);
+			onCreated({ id, boardId: used.boardId });
 		},
 	});
 
@@ -64,18 +60,7 @@ export function CardForm({ initial = {}, messageId = null, emails = [], onCreate
 	return (
 		<form className="space-y-4" onSubmit={submit}>
 			<Field label={t("name")} htmlFor="planka-name"><Input id="planka-name" value={name} onChange={(event) => setTypedName(event.target.value)} maxLength={1024} required /></Field>
-			<div className="grid gap-4 sm:grid-cols-2">
-				<Field label={t("board")} htmlFor="planka-board">
-					<Select id="planka-board" containerClassName="w-full" className="h-9 text-sm" value={boardId} onChange={(event) => { setChosenBoard(event.target.value); setChosenList(null); }}>
-						{editable.map((entry) => <option key={entry.id} value={entry.id}>{`${entry.project} / ${entry.name}`}</option>)}
-					</Select>
-				</Field>
-				<Field label={t("list")} htmlFor="planka-list">
-					<Select id="planka-list" containerClassName="w-full" className="h-9 text-sm" value={listId} disabled={!lists.length} onChange={(event) => setChosenList(event.target.value)}>
-						{lists.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-					</Select>
-				</Field>
-			</div>
+			<PlaceFields place={place} onChange={setChosen} />
 			<Field label={t("dueDate")} htmlFor="planka-due"><Input id="planka-due" type="date" value={day} onChange={(event) => setDay(event.target.value)} /></Field>
 			<Field label={t("description")} htmlFor="planka-description" hint={t(emailId ? "descriptionEmailHint" : "descriptionHint")}>
 				<Textarea id="planka-description" rows={3} value={description} maxLength={20_000} onChange={(event) => setDescription(event.target.value)} />

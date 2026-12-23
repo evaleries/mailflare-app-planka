@@ -11,10 +11,10 @@ import { storeIn, storeOf } from "./server/store";
  */
 export default definePlugin({
 	id: "mailflare-app-planka",
-	version: "1.0.1",
+	version: "1.1.0",
 	mailflare: ">=0.6.5",
 	name: "Planka",
-	description: "Your Planka boards in the app menu, and cards made from emails.",
+	description: "Your Planka boards and cards in the app menu, and cards made from emails.",
 	capabilities: ["storage", "env", "http", "messages:read"],
 	env: [...KEY_VARIABLES],
 	configError: encryptionProblem,

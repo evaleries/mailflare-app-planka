@@ -1,6 +1,6 @@
 {
 	"name": "@mailflare/plugin-mailflare-app-planka",
-	"version": "1.0.1",
+	"version": "1.1.0",
 	"private": true,
 	"type": "module",
 	"exports": {
@@ -12,7 +12,7 @@
 	"mailflare": {
 		"id": "mailflare-app-planka",
 		"name": "Planka",
-		"description": "Your Planka boards in the app menu, and cards made from emails.",
+		"description": "Your Planka boards and cards in the app menu, and cards made from emails.",
 		"kind": "app",
 		"uses": {
 			"app-email": "^1.0.2"

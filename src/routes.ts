@@ -3,45 +3,31 @@ import { z } from "zod";
 import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { users } from "@mailflare/plugin-sdk/host/db/schema";
 import { isPrimaryAdmin } from "@mailflare/plugin-sdk/host/lib/auth/admin";
-import { getCurrentUser } from "@mailflare/plugin-sdk/host/lib/auth/cookies";
-import type { SessionUser } from "@mailflare/plugin-sdk/host/lib/auth/types";
-import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
-import { answer, plankaId, readBody } from "./server/answers";
-import { createCard, listBoards, moveCard, readBoard, readCard } from "./server/boards";
+import { plankaId, readBody } from "./server/answers";
+import { listBoards, readBoard, readUnread } from "./server/boards";
+import { cardRoutes, plankaIds } from "./server/card-routes";
+import { createCard, readLinkedCard } from "./server/cards";
 import { asPerson, connectPerson, openConnection, personState } from "./server/connect";
 import { conversationIds, readEmail } from "./server/email";
 import { cardDescription, cardTitle } from "./server/email-utils";
-import { isPlankaId, listAccounts, Problem } from "./server/planka";
+import { personRoute, type Input } from "./server/person-route";
+import { listAccounts, Problem } from "./server/planka";
 import { listLinks, listPeople, readConnection, readDraft, readPerson, saveLink, storeIn } from "./server/store";
-import type { Account } from "./server/types";
-import type { AdminOverview, EmailCards } from "./types";
+import type { Access, Account } from "./server/types";
+import type { AdminOverview, Board, EmailCards } from "./types";
 
 /** An email can have many cards; the newest are the ones that matter in the reader. */
 const MAX_CARDS_ON_EMAIL = 5;
 
-type Input = { env: CloudflareEnv; user: SessionUser; request: Request; params: Record<string, string> };
-
-/** For anyone who is signed in. `getCurrentUser` also refuses a change that another site sends. */
-const personRoute = (work: (input: Input) => Promise<unknown>) => async (request: Request, context: { params: Promise<Record<string, string>> }): Promise<Response> => {
-	const env = getEnv();
-	const user = await getCurrentUser(env, request);
-	if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-	return answer(async () => work({ env, user, request, params: await context.params }));
-};
-
-const place = z.object({ boardId: plankaId, listId: plankaId });
-const newCard = place.extend({
+const newCard = z.object({
+	boardId: plankaId,
+	listId: plankaId,
 	name: z.string().trim().min(1).max(1024),
 	description: z.string().max(20_000),
 	dueDate: z.iso.datetime().nullable(),
 	messageId: z.string().min(1).max(100).nullable(),
 	includeText: z.boolean(),
 });
-
-function idParam(value: string): string {
-	if (!isPlankaId(value)) throw new Problem("Not found", 404);
-	return value;
-}
 
 /** Read from what is stored: opening an email never waits for Planka unless it has cards. */
 async function emailCards({ env, user, params }: Input): Promise<EmailCards> {
@@ -53,7 +39,7 @@ async function emailCards({ env, user, params }: Input): Promise<EmailCards> {
 	if (!ids) throw new Problem("Not found", 404);
 	const links = (await listLinks(env, ids, connection.url)).slice(-MAX_CARDS_ON_EMAIL);
 	if (!links.length) return { state, cards: [] };
-	const cards = await asPerson(env, user, (access) => Promise.all(links.map((link) => readCard(access, link.cardId))));
+	const cards = await asPerson(env, user, (access) => Promise.all(links.map((link) => readLinkedCard(access, link.cardId))));
 	return { state, cards: cards.filter((card) => card !== null) };
 }
 
@@ -66,6 +52,11 @@ async function addCard({ env, user, request }: Input): Promise<{ id: string; url
 	const { url, created } = await asPerson(env, user, async (access) => ({ url: access.url, created: await createCard(access, { ...card, description }) }));
 	if (messageId) await saveLink(env, messageId, { cardId: created.id, url });
 	return created;
+}
+
+async function boardPage(access: Access, id: string): Promise<Board> {
+	const [board, unread] = await Promise.all([readBoard(access, id), readUnread(access)]);
+	return { ...board, unread };
 }
 
 /** For the settings screen: the connection, and which Planka account each person has or would get. */
@@ -100,18 +91,12 @@ async function adminOverview({ env, user }: Input): Promise<AdminOverview> {
 
 /** Handlers by the path they answer under /api. What an administrator changes is in server/admin-routes.ts. */
 const routes = {
+	...cardRoutes,
 	"planka/admin": { GET: personRoute(adminOverview) },
 	"planka/replace-key": { POST: personRoute(async ({ env, user }) => ({ state: await connectPerson(env, user, { replace: true }) })) },
 	"planka/boards": { GET: personRoute(({ env, user }) => asPerson(env, user, listBoards)) },
-	"planka/boards/[id]": { GET: personRoute(({ env, user, params }) => asPerson(env, user, (access) => readBoard(access, idParam(params.id)))) },
+	"planka/boards/[id]": { GET: personRoute(({ env, user, params }) => asPerson(env, user, (access) => boardPage(access, plankaIds(params).id))) },
 	"planka/cards": { POST: personRoute(addCard) },
-	"planka/cards/[id]": {
-		PATCH: personRoute(async ({ env, user, params, request }) => {
-			const target = await readBody(request, place);
-			await asPerson(env, user, (access) => moveCard(access, idParam(params.id), target));
-			return { ok: true };
-		}),
-	},
 	"planka/emails/[id]": { GET: personRoute(emailCards) },
 	"planka/emails/[id]/title": {
 		GET: personRoute(async ({ env, user, params }) => {
