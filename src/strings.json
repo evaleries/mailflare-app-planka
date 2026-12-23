@@ -141,6 +141,7 @@
 		"taskListName": "Name of the task list",
 		"taskListMenu": "Actions for {name}",
 		"addTask": "Add a task",
+		"linkCard": "Link a card as a task",
 		"newTask": "New task in {list}",
 		"taskName": "Task",
 		"taskDone": "Done: {name}",

@@ -7,7 +7,7 @@ import { ExternalLink, Plus } from "@mailflare/plugin-sdk/host/components/icons"
 import { useChanges, usePlanka, usePlankaList } from "../components/api";
 import { CardDialog } from "../components/card-dialog";
 import { CardTile } from "../components/card-tile";
-import { moveOnBoard, readLastPlace, saveLastPlace } from "../components/card-utils";
+import { matchesSearch, moveOnBoard, readLastPlace, saveLastPlace } from "../components/card-utils";
 import { CardWindow } from "../components/card/card-window";
 import { PlankaProblem } from "../components/planka-problem";
 import { undoToast } from "../components/undo-toast";
@@ -15,22 +15,13 @@ import { useSorting } from "../components/use-sorting";
 import { useStrings } from "../components/use-strings";
 import type { Board, BoardCard, BoardSummary, StoredCards } from "../types";
 
-/** Whether a card has all these words in its name, labels, members or fields. */
-function matches(card: BoardCard, board: Board, words: string[]): boolean {
-	if (!words.length) return true;
-	const names = [...board.labels.filter((label) => card.labels.includes(label.id)), ...board.members.filter((member) => card.members.includes(member.id))].map((entry) => entry.name);
-	const text = [card.name, ...names, ...card.fields].join(" ").toLowerCase();
-	return words.every((word) => text.includes(word));
-}
-
 type ViewProps = { board: Board; search: string; onOpen: (cardId: string) => void };
 
 function Columns({ board, search, onlyMine, onOpen }: ViewProps & { onlyMine: boolean }) {
 	const t = useStrings();
 	const [addingTo, setAddingTo] = useState<string | null>(null);
 	const { mutate: change } = useChanges<Board>(`boards/${board.id}`);
-	const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-	const isFiltered = onlyMine || words.length > 0;
+	const isFiltered = onlyMine || !!search.trim();
 
 	function move(cardId: string, listId: string, beforeId: string | null) {
 		const moved = moveOnBoard(board, cardId, listId, beforeId);
@@ -46,7 +37,7 @@ function Columns({ board, search, onlyMine, onOpen }: ViewProps & { onlyMine: bo
 	return (
 		<div className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto px-4">
 			{board.lists.map((list) => {
-				const cards = list.cards.filter((card) => (!onlyMine || card.mine) && matches(card, board, words));
+				const cards = list.cards.filter((card) => (!onlyMine || card.mine) && matchesSearch(card, board, search));
 				const target = sorting.target?.listId === list.id ? sorting.target : null;
 				return (
 					<section key={list.id} aria-label={list.name} {...(board.canEdit ? sorting.list(list.id) : {})} className={cn("flex max-h-full w-72 shrink-0 flex-col gap-2 rounded-2xl bg-accent-surface p-2", target && "ring-2 ring-focus")}>

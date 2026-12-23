@@ -100,7 +100,8 @@ export const cardRoutes = {
 		PATCH: change(z.object({ name: text(128), position, onFront: z.boolean(), hideDone: z.boolean() }).partial(), ({ id }, fields) => ["PATCH", `/task-lists/${id}`, fields]),
 		DELETE: act(({ id }) => ["DELETE", `/task-lists/${id}`]),
 	},
-	"planka/task-lists/[id]/tasks": { POST: change(z.object({ name: text(1024), position }), ({ id }, task) => ["POST", `/task-lists/${id}/tasks`, task]) },
+	/** A task has a name of its own, or stands for another card. */
+	"planka/task-lists/[id]/tasks": { POST: change(z.object({ position }).and(z.union([z.object({ name: text(1024) }), z.object({ linkedCardId: plankaId })])), ({ id }, task) => ["POST", `/task-lists/${id}/tasks`, task]) },
 	"planka/tasks/[id]": {
 		PATCH: change(z.object({ name: text(1024), position, taskListId: plankaId, done: z.boolean(), assigneeId: plankaId.nullable() }).partial(), ({ id }, fields) => ["PATCH", `/tasks/${id}`, fields]),
 		DELETE: act(({ id }) => ["DELETE", `/tasks/${id}`]),

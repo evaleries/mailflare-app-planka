@@ -2,13 +2,14 @@
 
 import { Fragment, useState } from "react";
 import { Button, Checkbox, cn, confirmDestructive, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, IconButton, Input, ProgressBar } from "@mailflare/plugin-sdk/ui";
-import { ArrowDown, ArrowUp, ListChecks, MoreHorizontal, Trash2, UserPlus } from "@mailflare/plugin-sdk/host/components/icons";
-import type { Card, Task, TaskList } from "../../types";
+import { ArrowDown, ArrowUp, Link2, ListChecks, MoreHorizontal, Trash2, UserPlus } from "@mailflare/plugin-sdk/host/components/icons";
+import type { BoardCard, Card, Task, TaskList } from "../../types";
 import { moveBefore, positionAtEnd } from "../card-utils";
 import { MemberAvatar } from "../member-avatar";
 import { useSorting } from "../use-sorting";
 import { useStrings } from "../use-strings";
 import { InlineText } from "./inline-text";
+import { LinkCardDialog } from "./link-card-dialog";
 import { SectionTitle } from "./section-title";
 import { useCard } from "./use-card";
 
@@ -77,15 +78,26 @@ function TaskRow({ task, list }: { task: Task; list: TaskList }) {
 	);
 }
 
+/** Adds a task with a name of its own, or one that stands for another card. */
+function useNewTask(list: TaskList) {
+	const { change } = useCard();
+	return (content: { name: string } | { linked: BoardCard }) => {
+		const position = positionAtEnd(list.tasks);
+		const [shown, body] = "linked" in content
+			? [{ name: content.linked.name, done: content.linked.done, linkedCardId: content.linked.id }, { linkedCardId: content.linked.id, position }]
+			: [{ name: content.name, done: false, linkedCardId: null }, { name: content.name, position }];
+		const task: Task = { id: `new-${position}`, position, assigneeId: null, ...shown };
+		change({ path: `task-lists/${list.id}/tasks`, method: "POST", body, preview: editList(list.id, (current) => ({ ...current, tasks: [...current.tasks, task] })) });
+	};
+}
+
 function NewTask({ list }: { list: TaskList }) {
 	const t = useStrings();
-	const { change } = useCard();
+	const addTask = useNewTask(list);
 	const [name, setName] = useState("");
 
 	function add() {
-		const position = positionAtEnd(list.tasks);
-		const task: Task = { id: `new-${position}`, name: name.trim(), position, done: false, assigneeId: null, linkedCardId: null };
-		change({ path: `task-lists/${list.id}/tasks`, method: "POST", body: { name: task.name, position }, preview: editList(list.id, (current) => ({ ...current, tasks: [...current.tasks, task] })) });
+		addTask({ name: name.trim() });
 		setName("");
 	}
 
@@ -100,7 +112,9 @@ function NewTask({ list }: { list: TaskList }) {
 function TaskListSection({ list, sorting }: { list: TaskList; sorting: ReturnType<typeof useSorting> }) {
 	const t = useStrings();
 	const { card, canEdit, change } = useCard();
+	const addTask = useNewTask(list);
 	const [showsDone, setShowsDone] = useState(false);
+	const [isLinking, setLinking] = useState(false);
 	const canChange = canEdit && isSaved(list);
 	const done = list.tasks.filter((task) => task.done).length;
 	const visible = list.hideDone && !showsDone ? list.tasks.filter((task) => !task.done) : list.tasks;
@@ -127,6 +141,8 @@ function TaskListSection({ list, sorting }: { list: TaskList; sorting: ReturnTyp
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild><IconButton aria-label={t("taskListMenu", { name: list.name })} className="p-1"><MoreHorizontal className="h-4 w-4" /></IconButton></DropdownMenuTrigger>
 						<DropdownMenuContent variant="raised">
+							<DropdownMenuItem icon={<Link2 className="h-4 w-4" />} onSelect={() => setLinking(true)}>{t("linkCard")}</DropdownMenuItem>
+							<DropdownMenuSeparator />
 							<DropdownMenuCheckboxItem checked={list.onFront} onCheckedChange={(onFront) => update({ onFront })}>{t("showOnBoard")}</DropdownMenuCheckboxItem>
 							<DropdownMenuCheckboxItem checked={list.hideDone} onCheckedChange={(hideDone) => update({ hideDone })}>{t("hideDone")}</DropdownMenuCheckboxItem>
 							<DropdownMenuSeparator />
@@ -150,6 +166,7 @@ function TaskListSection({ list, sorting }: { list: TaskList; sorting: ReturnTyp
 			</ul>
 			{list.hideDone && done > 0 && <Button type="button" variant="ghost" size="sm" className="text-fg-muted" onClick={() => setShowsDone(!showsDone)}>{t(showsDone ? "hideDoneNow" : "showDone", { count: done })}</Button>}
 			{canChange && <NewTask list={list} />}
+			{isLinking && <LinkCardDialog onChoose={(linked) => addTask({ linked })} onClose={() => setLinking(false)} />}
 		</section>
 	);
 }
