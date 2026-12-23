@@ -11,6 +11,9 @@ export class Problem extends Error {
 	}
 }
 
+/** The key everything here depends on is gone; only the primary administrator can repair that. */
+export const adminKeyGone = () => new Problem("Planka no longer accepts the administrator's key. An administrator has to connect Planka again under Admin → Updates → Planka → Settings.", 409);
+
 export const isPlankaId = (value: unknown): value is string => typeof value === "string" && /^[1-9]\d{0,18}$/.test(value);
 
 /** The address to store: https, a public host, no slash at the end. Null when it is not usable. */
@@ -58,7 +61,7 @@ export async function listAccounts(admin: { url: string; key: string }): Promise
 		return (await plankaRequest<{ items: PlankaUser[] }>(admin, "GET", "/users")).items.filter((user) => !user.isDeactivated).map(toAccount);
 	} catch (error) {
 		if (!(error instanceof Problem) || (error.status !== 401 && error.status !== 403)) throw error;
-		throw new Problem("Planka no longer accepts the administrator's key. An administrator has to connect Planka again under Admin → Updates → Planka → Settings.", 409);
+		throw adminKeyGone();
 	}
 }
 

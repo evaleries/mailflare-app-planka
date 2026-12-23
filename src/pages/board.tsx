@@ -1,11 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert, Badge, Button, Checkbox, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, EmptyState, IconButton, Panel, Select, SkeletonRows } from "@mailflare/plugin-sdk/ui";
 import { ArrowRight, ExternalLink, MoreHorizontal, Plus } from "@mailflare/plugin-sdk/host/components/icons";
-import { api, retryWhileConnecting } from "../components/api";
+import { api, plankaKey, usePlanka } from "../components/api";
 import { CardDialog } from "../components/card-dialog";
 import { formatDue, isOverdue, readLastPlace, saveLastPlace } from "../components/card-utils";
 import { PlankaProblem } from "../components/planka-problem";
@@ -51,13 +51,12 @@ export default function BoardPage({ params }: { params: { board?: string } }) {
 	const [onlyMine, setOnlyMine] = useState(false);
 	const [addingTo, setAddingTo] = useState<string | null>(null);
 
-	const boards = useQuery({ queryKey: ["planka", "boards"], queryFn: () => api<BoardSummary[]>("boards"), refetchOnMount: "always", ...retryWhileConnecting });
+	const boards = usePlanka<BoardSummary[]>("boards", { fresh: true });
 	const boardId = params.board ?? boards.data?.find((entry) => entry.id === last?.boardId)?.id ?? boards.data?.[0]?.id ?? "";
-	// Others work on the board in Planka at the same time.
-	const board = useQuery({ queryKey: ["planka", "board", boardId], queryFn: () => api<Board>(`boards/${boardId}`), enabled: !!boardId && boards.isSuccess, refetchOnMount: "always", refetchOnWindowFocus: "always" });
+	const board = usePlanka<Board>(`boards/${boardId}`, { enabled: !!boardId && boards.isSuccess, fresh: true });
 	const move = useMutation({
 		mutationFn: ({ cardId, listId }: { cardId: string; listId: string }) => api(`cards/${cardId}`, "PATCH", { boardId, listId }),
-		onSettled: () => queryClient.invalidateQueries({ queryKey: ["planka", "board", boardId] }),
+		onSettled: () => queryClient.invalidateQueries({ queryKey: plankaKey(`boards/${boardId}`) }),
 	});
 
 	function open(id: string) {
@@ -73,7 +72,7 @@ export default function BoardPage({ params }: { params: { board?: string } }) {
 	return (
 		<div className="flex h-full flex-col gap-4 pb-4">
 			<div className="flex flex-wrap items-center gap-3 px-4">
-				<Select aria-label={t("board")} value={boardId} placeholder={t("chooseBoard")} onChange={(event) => open(event.target.value)}>
+				<Select aria-label={t("board")} className="py-1 text-sm" value={boards.data.some((entry) => entry.id === boardId) ? boardId : ""} placeholder={t("chooseBoard")} onChange={(event) => open(event.target.value)}>
 					{boards.data.map((entry) => <option key={entry.id} value={entry.id}>{`${entry.project} / ${entry.name}`}</option>)}
 				</Select>
 				<label className="flex items-center gap-2 text-sm text-fg"><Checkbox checked={onlyMine} onChange={(event) => setOnlyMine(event.target.checked)} />{t("onlyMine")}</label>
@@ -87,7 +86,7 @@ export default function BoardPage({ params }: { params: { board?: string } }) {
 					{board.data.lists.map((list) => {
 						const cards = onlyMine ? list.cards.filter((card) => card.mine) : list.cards;
 						return (
-							<section key={list.id} aria-label={list.name} className="flex max-h-full w-72 shrink-0 flex-col gap-2 rounded-2xl bg-surface-strong p-2">
+							<section key={list.id} aria-label={list.name} className="flex max-h-full w-72 shrink-0 flex-col gap-2 rounded-2xl bg-accent-surface p-2">
 								<h2 className="flex items-center justify-between px-2 pt-1 text-sm font-semibold text-fg">{list.name}<span className="font-normal text-fg-muted">{cards.length + (onlyMine ? 0 : list.more)}</span></h2>
 								<ul className="min-h-0 space-y-2 overflow-y-auto">
 									{cards.map((card) => <CardTile key={card.id} card={card} targets={board.data.canEdit ? board.data.lists.filter((other) => other.id !== list.id) : []} moving={move.isPending && move.variables.cardId === card.id} onMove={(listId) => move.mutate({ cardId: card.id, listId })} />)}

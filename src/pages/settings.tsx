@@ -1,13 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Alert, Badge, Button, confirmDestructive, confirmDialog, Field, Input, Panel, SectionHeading, Select, SkeletonRows, Table } from "@mailflare/plugin-sdk/host/design-system";
-import { api } from "../components/api";
+import { api, plankaKey, usePlanka } from "../components/api";
 import { useStrings } from "../components/use-strings";
 import type { AdminOverview, AdminPerson } from "../types";
-
-const QUERY = ["planka", "admin"];
 
 function ConnectionForm({ url, onDone }: { url: string; onDone: (overview: AdminOverview) => void }) {
 	const t = useStrings();
@@ -64,7 +62,7 @@ export default function PlankaSettings() {
 	const t = useStrings();
 	const queryClient = useQueryClient();
 	const [changing, setChanging] = useState(false);
-	const admin = useQuery({ queryKey: QUERY, queryFn: () => api<AdminOverview>("admin"), refetchOnMount: "always" });
+	const admin = usePlanka<AdminOverview>("admin", { fresh: true });
 	const disconnect = useMutation({ mutationFn: () => api<{ keysLeft: number }>("admin/connection", "DELETE"), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["planka"] }) });
 	const overview = admin.data;
 	const connection = overview?.connection;
@@ -72,7 +70,7 @@ export default function PlankaSettings() {
 	function show(next: AdminOverview) {
 		setChanging(false);
 		disconnect.reset();
-		queryClient.setQueryData(QUERY, next);
+		queryClient.setQueryData(plankaKey("admin"), next);
 	}
 
 	async function askDisconnect() {

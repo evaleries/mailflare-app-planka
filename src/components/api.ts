@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { authFetch } from "@mailflare/plugin-sdk/host/lib/auth/client";
 import type { PersonState } from "../types";
 
@@ -15,8 +16,19 @@ export async function api<T>(path: string, method: "GET" | "POST" | "PUT" | "PAT
 	return data;
 }
 
-/** Another request is making this person's key: worth asking again. Anything else is not. */
-export const retryWhileConnecting = {
-	retry: (count: number, error: Error) => count < 5 && error instanceof ApiError && (error.state === "connecting" || error.state === "available"),
-	retryDelay: 1000,
-};
+/** The cache key of one address, to refresh it after a change. */
+export const plankaKey = (path: string) => ["planka", path];
+
+/** Reads one address. `fresh` asks again on every visit and when the person comes back to the tab, as others work in Planka meanwhile. */
+export function usePlanka<T>(path: string, { enabled = true, fresh = false }: { enabled?: boolean; fresh?: boolean } = {}) {
+	return useQuery({
+		queryKey: plankaKey(path),
+		queryFn: () => api<T>(path),
+		enabled,
+		refetchOnMount: fresh ? "always" : false,
+		refetchOnWindowFocus: fresh ? "always" : false,
+		// An answer is final. Worth another try are a lost connection, and a key that another request is making right now.
+		retry: (count, error) => count < 5 && (!(error instanceof ApiError) || error.state === "connecting" || error.state === "available"),
+		retryDelay: 1000,
+	});
+}

@@ -1,11 +1,10 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Alert, Button, PageHeader, Panel, SkeletonRows } from "@mailflare/plugin-sdk/host/design-system";
-import { api } from "../components/api";
+import { usePlanka } from "../components/api";
 import { CardForm } from "../components/card-form";
 import { useStrings } from "../components/use-strings";
 import type { CardDraft } from "../types";
@@ -15,7 +14,7 @@ export default function NewCardPage() {
 	const t = useStrings();
 	const draftId = useSearchParams().get("draft") ?? "";
 	const [created, setCreated] = useState<{ url: string } | null>(null);
-	const draft = useQuery({ queryKey: ["planka", "draft", draftId], queryFn: () => api<CardDraft>(`drafts/${encodeURIComponent(draftId)}`), enabled: !!draftId });
+	const draft = usePlanka<CardDraft>(`drafts/${encodeURIComponent(draftId)}`, { enabled: !!draftId });
 
 	return (
 		<div className="mx-auto max-w-2xl px-4 pb-8">

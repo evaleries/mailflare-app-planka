@@ -16,9 +16,9 @@ export type Person =
 	/** No Planka account uses this person's address. */
 	| { state: "none" }
 	/** Their Planka account has a key that was not made here, or the one made here stopped working. The account is kept, as an administrator may have picked it. */
-	| { state: "key_exists"; plankaUserId: string }
-	/** `key` is encrypted; null for the administrator whose key is the connection's own. */
-	| { state: "connected"; plankaUserId: string; name: string; key: string | null };
+	| { state: "key_exists"; plankaUserId: string; prefix: string | null }
+	/** `key` is encrypted; null for the administrator whose key is the connection's own. `prefix` is the part Planka shows, to recognise the key there. */
+	| { state: "connected"; plankaUserId: string; name: string; key: string | null; prefix: string | null };
 
 /** `off`: no connection yet. `available`: not tried for this person. */
 export type PersonState = Person["state"] | "off" | "available";

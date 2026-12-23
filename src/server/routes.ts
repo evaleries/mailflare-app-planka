@@ -8,7 +8,7 @@ import type { AdminOverview, EmailCards, PersonState } from "../types";
 import { createCard, listBoards, moveCard, readBoard, readCard } from "./boards";
 import { asPerson, connectPerson, connectPlanka, disconnectPlanka, linkPerson, NotConnected, openConnection } from "./connect";
 import { conversationIds, readEmail } from "./email";
-import { cardDescription } from "./email-utils";
+import { cardDescription, cardTitle } from "./email-utils";
 import { isPlankaId, listAccounts, Problem } from "./planka";
 import { listLinks, listPeople, readConnection, readDraft, readPerson, saveLink } from "./store";
 import type { Account } from "./types";
@@ -119,11 +119,11 @@ export const routes: PluginRoute[] = [
 	{ method: "GET", path: "emails/:id", handler: answer(emailCards) },
 	{
 		method: "GET",
-		path: "emails/:id/subject",
+		path: "emails/:id/title",
 		handler: answer(async ({ env, user, params }) => {
 			const email = await readEmail(env, user, params.id);
 			if (!email) throw new Problem("Not found", 404);
-			return { subject: email.subject };
+			return { title: cardTitle(email.subject) };
 		}),
 	},
 	{

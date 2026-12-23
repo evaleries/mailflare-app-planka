@@ -10,6 +10,9 @@ export function asPlainMarkdown(text: string): string {
 	return text.replace(/[\\`[\]<>]/g, "\\$&");
 }
 
+/** A card is about the matter, so its title does without the "Re:" and "Fwd:" in front of the subject. */
+export const cardTitle = (subject: string) => subject.replace(/^(\s*(re|fwd?)\s*:)+/i, "").trim();
+
 /** The card's description: what the person wrote, where the email came from, and its text when they asked for it. */
 export function cardDescription({ note, email, link, includeText }: { note: string; email: CardEmail; link: string; includeText: boolean }): string {
 	const about = [

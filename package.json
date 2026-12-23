@@ -14,7 +14,7 @@
 		"description": "Your Planka boards in the app menu, and cards made from emails.",
 		"kind": "app",
 		"uses": {
-			"app-email": "^1.0.0"
+			"app-email": "^1.0.2"
 		},
 		"mailflare": ">=0.6.5",
 		"sdk": "^1.0.0",

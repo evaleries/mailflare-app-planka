@@ -3,4 +3,4 @@
 import { definePluginUi } from "@mailflare/plugin-sdk/ui";
 import { EmailCards } from "./components/email-cards";
 
-export default definePluginUi({ id: "app-planka", slots: { "message.reader.panel": EmailCards } });
+export default definePluginUi({ id: "app-planka", slots: { "mail.conversation": EmailCards } });
