@@ -1,0 +1,43 @@
+{
+	"name": "@mailflare/plugin-app-planka",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./ui": "./src/ui.tsx",
+		"./pages": "./src/pages.tsx"
+	},
+	"mailflare": {
+		"id": "app-planka",
+		"name": "Planka",
+		"description": "Your Planka boards in the app menu, and cards made from emails.",
+		"kind": "app",
+		"uses": {
+			"app-email": "^1.0.0"
+		},
+		"mailflare": ">=0.6.5",
+		"sdk": "^1.0.0",
+		"isolated": true,
+		"capabilities": [
+			"storage",
+			"env",
+			"http",
+			"messages:read"
+		],
+		"app": {
+			"href": "/planka",
+			"menu": true,
+			"order": 60
+		},
+		"repository": "evaleries/coworkinc-app-planka"
+	},
+	"dependencies": {
+		"@mailflare/plugin-sdk": "*"
+	},
+	"peerDependencies": {
+		"next": "*",
+		"react": "*"
+	},
+	"license": "AGPL-3.0-only"
+}
