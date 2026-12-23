@@ -1,9 +1,9 @@
 import { definePlugin } from "@mailflare/plugin-sdk";
-import { getEnv } from "@mailflare/plugin-sdk/host/lib/cloudflare";
-import { openConnection } from "./server/connect";
+import { adminRoutes } from "./server/admin-routes";
+import { disconnectPerson, openConnection } from "./server/connect";
 import { Problem, readOwner } from "./server/planka";
-import { routes } from "./server/routes";
 import { encryptionProblem, KEY_VARIABLES } from "./server/secrets";
+import { storeIn, storeOf } from "./server/store";
 
 /**
  * Planka boards in Mailflare. An administrator connects one Planka server with their key; each person then gets a key of their own, so
@@ -18,7 +18,7 @@ export default definePlugin({
 	capabilities: ["storage", "env", "http", "messages:read"],
 	env: [...KEY_VARIABLES],
 	configError: encryptionProblem,
-	routes,
+	routes: adminRoutes,
 	registers: {
 		"setup.checks": [
 			{
@@ -29,7 +29,7 @@ export default definePlugin({
 					if (missing) return { status: "missing", message: "Planka is off: there is no key to encrypt with", fix: missing };
 					const fix = "Open Admin → Updates → Planka → Settings and connect it with a Planka administrator's API key.";
 					try {
-						const access = await openConnection(getEnv());
+						const access = await openConnection(storeOf(ctx));
 						if (!access) return { status: "warning", message: "Planka is not connected yet", fix };
 						const owner = await readOwner(access);
 						return owner.isAdmin ? { status: "ok", message: `Connected to ${new URL(access.url).host} as ${owner.name}` } : { status: "invalid", message: `${owner.name} is no longer an administrator in Planka`, fix };
@@ -41,6 +41,6 @@ export default definePlugin({
 			},
 		],
 		tools: async () => (await import("./server/tools")).plankaTools,
-		"account.events": [{ id: "planka-key", event: "user.deleted", handler: async ({ env, userId }) => (await import("./server/connect")).disconnectPerson(env as CloudflareEnv, userId) }],
+		"account.events": [{ id: "planka-key", event: "user.deleted", handler: ({ env, userId }) => disconnectPerson(storeIn(env as CloudflareEnv), userId) }],
 	},
 });

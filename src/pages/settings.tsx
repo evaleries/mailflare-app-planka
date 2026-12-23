@@ -3,15 +3,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Alert, Badge, Button, confirmDestructive, confirmDialog, Field, Input, Panel, SectionHeading, Select, SkeletonRows, Table } from "@mailflare/plugin-sdk/host/design-system";
-import { api, ApiError, plankaKey, usePlanka } from "../components/api";
+import { adminApi, ApiError, usePlanka } from "../components/api";
 import { useStrings } from "../components/use-strings";
 import type { AdminOverview, AdminPerson } from "../types";
 
-function ConnectionForm({ url, onDone }: { url: string; onDone: (overview: AdminOverview) => void }) {
+function ConnectionForm({ url, onDone }: { url: string; onDone: () => Promise<void> }) {
 	const t = useStrings();
 	const [address, setAddress] = useState(url);
 	const [key, setKey] = useState("");
-	const connect = useMutation({ mutationFn: () => api<AdminOverview>("admin/connection", "PUT", { url: address, key }), onSuccess: onDone });
+	const connect = useMutation({ mutationFn: () => adminApi("connection", "PUT", { url: address, key }), onSuccess: onDone });
 
 	function submit(event: FormEvent) {
 		event.preventDefault();
@@ -30,9 +30,9 @@ function ConnectionForm({ url, onDone }: { url: string; onDone: (overview: Admin
 
 const STATE_BADGE = { connected: "success", key_exists: "warning", none: "secondary", available: "outline", connecting: "outline", off: "outline" } as const;
 
-function PersonRow({ person, overview, onDone }: { person: AdminPerson; overview: AdminOverview; onDone: (overview: AdminOverview) => void }) {
+function PersonRow({ person, overview, onDone }: { person: AdminPerson; overview: AdminOverview; onDone: () => Promise<void> }) {
 	const t = useStrings();
-	const link = useMutation({ mutationFn: (choice: { plankaUserId: string; replace: boolean }) => api<AdminOverview>(`admin/people/${encodeURIComponent(person.id)}`, "PUT", choice), onSuccess: onDone });
+	const link = useMutation({ mutationFn: (choice: { plankaUserId: string; replace: boolean }) => adminApi(`people/${encodeURIComponent(person.id)}`, "PUT", choice), onSuccess: onDone });
 
 	async function askReplace(plankaUserId: string) {
 		if (await confirmDialog({ title: t("replaceKeyTitle"), message: t("replaceKeyMessage"), confirmLabel: t("replaceKey") })) link.mutate({ plankaUserId, replace: true });
@@ -63,16 +63,16 @@ export default function PlankaSettings() {
 	const queryClient = useQueryClient();
 	const [changing, setChanging] = useState(false);
 	const admin = usePlanka<AdminOverview>("admin", { fresh: true });
-	const disconnect = useMutation({ mutationFn: () => api<{ keysLeft: number }>("admin/connection", "DELETE"), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["planka"] }) });
+	const disconnect = useMutation({ mutationFn: () => adminApi<{ keysLeft: number }>("connection", "DELETE"), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["planka"] }) });
 	const overview = admin.data;
 	const connection = overview?.connection;
 	// This screen opens even while the app is off, and then nothing answers here.
 	const isOff = admin.error instanceof ApiError && admin.error.status === 404;
 
-	function show(next: AdminOverview) {
+	async function refresh() {
 		setChanging(false);
 		disconnect.reset();
-		queryClient.setQueryData(plankaKey("admin"), next);
+		await queryClient.invalidateQueries({ queryKey: ["planka"] });
 	}
 
 	async function askDisconnect() {
@@ -90,7 +90,7 @@ export default function PlankaSettings() {
 			{overview && (
 				<Panel className="space-y-4">
 					<SectionHeading title={t("admin.connection")} description={connection ? t("admin.connectedAs", connection) : undefined} />
-					{(!connection || changing || overview.problem) && <ConnectionForm key={connection?.url} url={connection?.url ?? ""} onDone={show} />}
+					{(!connection || changing || overview.problem) && <ConnectionForm key={connection?.url} url={connection?.url ?? ""} onDone={refresh} />}
 					{connection && (
 						<div className="flex flex-wrap gap-2">
 							{!changing && !overview.problem && <Button type="button" variant="outline" onClick={() => setChanging(true)}>{t("admin.changeKey")}</Button>}
@@ -104,7 +104,7 @@ export default function PlankaSettings() {
 					<SectionHeading title={t("admin.people")} description={t("admin.peopleHint")} />
 					<Table>
 						<thead><tr><th>{t("admin.person")}</th><th>{t("admin.account")}</th><th>{t("admin.status")}</th></tr></thead>
-						<tbody>{overview.people.map((person) => <PersonRow key={person.id} person={person} overview={overview} onDone={show} />)}</tbody>
+						<tbody>{overview.people.map((person) => <PersonRow key={person.id} person={person} overview={overview} onDone={refresh} />)}</tbody>
 					</Table>
 				</div>
 			)}

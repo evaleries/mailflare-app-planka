@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import test from "node:test";
+import { build } from "esbuild";
 import { loadApp } from "../../../tests/helpers/real-db.mjs";
 import { fakePlanka, PLANKA } from "./fake-planka.mjs";
 
 const { app, newDatabase } = await loadApp("mailflare-app-planka", `
 	export { dispatchPluginRoute } from "./src/lib/plugins/routes.ts";
+	export { dispatchAppRoute } from "./src/plugins/app-routes.ts";
 	export { emitAccountEvent } from "./src/lib/apps/registers.ts";
 	export { activeTools } from "./src/lib/tools/registry.ts";
 	export { createSession } from "./src/lib/auth/session.ts";
@@ -13,6 +16,7 @@ const { app, newDatabase } = await loadApp("mailflare-app-planka", `
 `, { mocks: {
 	"next/headers": 'export const cookies = async () => ({ get: (name) => (name === "ep_session" && globalThis.plankaTestCookie ? { name, value: globalThis.plankaTestCookie } : undefined), getAll: () => [], set() {}, delete() {} }); export const headers = async () => new Headers();',
 	"@/plugins/generated": 'import planka from "./packages/plugin-mailflare-app-planka/src/index.ts"; export const plugins = [planka];',
+	"./generated-app-routes": 'import planka from "./packages/plugin-mailflare-app-planka/src/routes.ts"; export const appRoutes = { "mailflare-app-planka": planka };',
 	"@/plugins/generated-video": "export const videoProviders = [];",
 	"@/plugins/generated-mail": "export const mailConnectors = [];",
 } });
@@ -41,23 +45,27 @@ async function setup(t, { variables = { PLUGIN_ENCRYPTION_KEY: "a-key-only-for-t
 		delete globalThis.__mailflarePublicFetch;
 	});
 	const sessions = Object.fromEntries(await Promise.all(Object.keys(accounts).map(async (id) => [id, await app.createSession(env, id)])));
-	async function call(who, method, path, body) {
+	const send = async (who, method, address, body, dispatch, origin = "http://localhost") => {
 		globalThis.plankaTestCookie = sessions[who];
-		const request = new Request(`http://localhost/api/plugins/mailflare-app-planka/${path}`, { method, headers: { origin: "http://localhost" }, body: body && JSON.stringify(body) });
-		const response = await app.dispatchPluginRoute(env, request, "mailflare-app-planka", path.split("/"));
+		const response = await dispatch(new Request(`http://localhost/api/${address}`, { method, headers: { origin }, body: body && JSON.stringify(body) }));
 		return { status: response.status, data: await response.json() };
-	}
+	};
+	/** What a person does. */
+	const call = (who, method, path, body, origin) => send(who, method, `planka/${path}`, body, app.dispatchAppRoute, origin);
+	/** What only the primary administrator may change. */
+	const change = (who, method, path, body) => send(who, method, `plugins/mailflare-app-planka/${path}`, body, (request) => app.dispatchPluginRoute(env, request, "mailflare-app-planka", path.split("/")));
 	const adminKey = planka.makeKey(accounts.boss);
-	const connect = (input) => call("boss", "PUT", "admin/connection", { url: PLANKA, key: adminKey, ...input });
+	const connect = (input) => change("boss", "PUT", "connection", { url: PLANKA, key: adminKey, ...input });
 	if (connected) assert.equal((await connect()).status, 200);
-	return { env, sqlite, planka, accounts, support, readOnly, call, connect, adminKey };
+	return { env, sqlite, planka, accounts, support, readOnly, call, change, connect, adminKey };
 }
 
 const keysMade = (planka) => planka.requests.filter((request) => request.endsWith("/api-key")).length;
 
 test("only the primary administrator connects Planka, with an administrator's key and a public https address", async (t) => {
-	const { sqlite, planka, accounts, call, connect, adminKey } = await setup(t, { connected: false });
-	assert.equal((await call("ann", "PUT", "admin/connection", { url: PLANKA, key: adminKey })).status, 403);
+	const { sqlite, planka, accounts, call, change, connect, adminKey } = await setup(t, { connected: false });
+	assert.equal((await change("ann", "PUT", "connection", { url: PLANKA, key: adminKey })).status, 403);
+	assert.equal((await call("ann", "GET", "admin")).status, 403);
 	for (const url of ["http://planka.example.com", "https://localhost", "https://192.168.1.4", "planka"]) assert.equal((await connect({ url })).status, 400, url);
 	assert.equal((await connect({ key: planka.makeKey(accounts.ann) })).status, 400);
 	// 401 would sign the person out of Mailflare.
@@ -126,14 +134,54 @@ test("after the encryption variable changed, connecting again repairs everybody 
 });
 
 test("an administrator links an account with another address, but not one that is taken", async (t) => {
-	const { accounts, call } = await setup(t);
+	const { planka, accounts, call, change } = await setup(t);
+	const link = (who, account, replace = false) => change("boss", "PUT", `people/${who}`, { plankaUserId: account.id, replace });
+	const shown = async (who) => { const { state, plankaUserId } = (await call("boss", "GET", "admin")).data.people.find((person) => person.id === who); return [state, plankaUserId]; };
 	await call("ben", "GET", "boards");
-	assert.equal((await call("boss", "PUT", "admin/people/cat", { plankaUserId: accounts.ben.id, replace: false })).status, 409);
-	const { data } = await call("boss", "PUT", "admin/people/cat", { plankaUserId: accounts.cat.id, replace: false });
-	assert.equal(data.people.find((person) => person.id === "cat").state, "connected");
+	assert.equal((await link("cat", accounts.ben)).status, 409);
+	assert.equal((await link("cat", { id: "999" })).status, 404);
+
+	assert.equal((await link("cat", accounts.cat)).status, 200);
+	assert.deepEqual(await shown("cat"), ["available", accounts.cat.id]);
+	// Promised to Cat, although she has not used it yet.
+	assert.equal((await link("ann", accounts.cat)).status, 409);
+	assert.equal(accounts.cat.key, null);
+	assert.equal((await call("cat", "GET", "boards")).status, 200);
+	assert.deepEqual(await shown("cat"), ["connected", accounts.cat.id]);
 	// The choice outlives the key: her address alone would not find the account again.
 	accounts.cat.key = null;
 	assert.equal((await call("cat", "GET", "boards")).status, 200);
+
+	// Another account: the key made for the first one goes, and one that something else uses stays until it may go.
+	const dan = planka.addUser("Dan", "dan@other.example");
+	const other = planka.makeKey(dan);
+	await link("cat", dan);
+	assert.equal(accounts.cat.key, null);
+	assert.deepEqual(await shown("cat"), ["key_exists", dan.id]);
+	assert.equal((await call("cat", "GET", "boards")).data.state, "key_exists");
+	assert.equal(dan.key, other);
+	await link("cat", dan, true);
+	assert.equal((await call("cat", "GET", "boards")).status, 200);
+	assert.notEqual(dan.key, other);
+});
+
+test("whoever is not signed in, or comes from another site, changes nothing", async (t) => {
+	const { planka, support, call } = await setup(t);
+	const card = { boardId: support.id, listId: support.todo, name: "x", description: "", dueDate: null, messageId: null, includeText: false };
+	assert.equal((await call("nobody", "GET", "boards")).status, 401);
+	assert.equal((await call("ann", "POST", "cards", card, "https://evil.example")).status, 401);
+	assert.equal(planka.cards.length, 0);
+});
+
+test("a new administrator's key leaves the person who used the old one with their own account", async (t) => {
+	const { planka, accounts, call, connect } = await setup(t);
+	await call("boss", "GET", "boards");
+	accounts.ann.role = "admin";
+	assert.equal((await connect({ key: planka.makeKey(accounts.ann) })).status, 200);
+	// The old key may still be in use elsewhere, so it is not replaced without asking.
+	assert.equal((await call("boss", "GET", "boards")).data.state, "key_exists");
+	assert.equal((await call("boss", "POST", "replace-key")).data.state, "connected");
+	assert.equal((await call("boss", "GET", "boards")).status, 200);
 });
 
 test("a card from an email carries harmless text, and shows on the whole conversation to those who may read it", async (t) => {
@@ -164,12 +212,12 @@ test("a card from an email carries harmless text, and shows on the whole convers
 });
 
 test("deleting an account or disconnecting removes the keys made here, and only those", async (t) => {
-	const { env, sqlite, planka, accounts, call, adminKey } = await setup(t);
+	const { env, sqlite, planka, accounts, call, change, adminKey } = await setup(t);
 	for (const who of ["ann", "ben", "boss"]) await call(who, "GET", "boards");
 	await app.emitAccountEvent(env, "user.deleted", { userId: "ann" });
 	assert.equal(accounts.ann.key, null);
 	const newer = planka.makeKey(accounts.ben);
-	assert.deepEqual((await call("boss", "DELETE", "admin/connection")).data, { keysLeft: 0 });
+	assert.deepEqual((await change("boss", "DELETE", "connection")).data, { keysLeft: 0 });
 	assert.equal(accounts.ben.key, newer);
 	assert.equal(accounts.boss.key, adminKey);
 	assert.equal(sqlite.prepare("SELECT count(*) AS n FROM plugin_records WHERE collection <> 'links'").get().n, 0);
@@ -198,9 +246,23 @@ test("the assistant finds cards, and only proposes new ones", async (t) => {
 	await assert.rejects(run("create_planka_card", { name: "x", emailId: "someone-elses" }), /Email not found/);
 });
 
+test("a disconnection that Planka does not hear of says how many keys are left there", async (t) => {
+	const { sqlite, accounts, call, change } = await setup(t);
+	for (const who of ["ann", "ben"]) await call(who, "GET", "boards");
+	accounts.boss.key = null;
+	assert.deepEqual((await change("boss", "DELETE", "connection")).data, { keysLeft: 2 });
+	assert.equal(sqlite.prepare("SELECT count(*) AS n FROM plugin_records").get().n, 0);
+});
+
+test("index.ts loads without the Workers runtime, as Mailflare's tests and scripts load it", async () => {
+	const root = join(import.meta.dirname, "../../..");
+	await assert.doesNotReject(build({ entryPoints: [join(import.meta.dirname, "../src/index.ts")], bundle: true, write: false, platform: "node", format: "esm", logLevel: "silent", alias: { "@": join(root, "src") } }));
+});
+
 test("without an encryption variable the app is off", async (t) => {
-	const { call } = await setup(t, { variables: {}, connected: false });
+	const { call, connect } = await setup(t, { variables: {}, connected: false });
 	assert.equal((await call("boss", "GET", "admin")).status, 404);
+	assert.equal((await connect()).status, 404);
 	assert.match(app.encryptionProblem({}), /Set PLUGIN_ENCRYPTION_KEY/);
 	assert.match(app.encryptionProblem({ MCP_ENCRYPTION_KEY: "short" }), /MCP_ENCRYPTION_KEY is too short/);
 });

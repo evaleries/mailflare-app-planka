@@ -6,6 +6,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./ui": "./src/ui.tsx",
+		"./routes": "./src/routes.ts",
 		"./pages": "./src/pages.tsx"
 	},
 	"mailflare": {
@@ -27,6 +28,7 @@
 		],
 		"app": {
 			"href": "/planka",
+			"routes": ["planka"],
 			"menu": true,
 			"order": 60
 		},
