@@ -30,7 +30,7 @@ It needs Mailflare 0.6.5 or later and Planka 2.1 or later on a public `https://`
    {
      "entry": "mailflare-app-planka",
      "plugins": {
-       "evaleries/mailflare-app-planka": "1.0.0",
+       "evaleries/mailflare-app-planka": "1.0.1",
        "app-email": "1.0.4",
        "app-contacts": "1.0.2",
        "app-drive": "1.0.3",
@@ -51,7 +51,7 @@ It needs Mailflare 0.6.5 or later and Planka 2.1 or later on a public `https://`
 1. In your Mailflare's `mailflare.config.json`, add this line inside `plugins`:
 
    ```json
-   "evaleries/mailflare-app-planka": "1.0.0"
+   "evaleries/mailflare-app-planka": "1.0.1"
    ```
 
    If `plugins` is empty, every official plugin is built. Add the ones you use first, or the new line would leave them out.
@@ -85,7 +85,7 @@ It does not turn incoming emails into cards by itself, and it does not send Plan
 
 ## Work on it
 
-Clone this repository into `packages/plugin-mailflare-app-planka` of a Mailflare checkout. A folder with `.git` is never replaced, and `mailflare.config.json` there has to name it without the owner: `"mailflare-app-planka": "1.0.0"`. Run the tests from Mailflare's folder:
+Clone this repository into `packages/plugin-mailflare-app-planka` of a Mailflare checkout. A folder with `.git` is never replaced, and `mailflare.config.json` there has to name it without the owner: `"mailflare-app-planka": "1.0.1"`. Run the tests from Mailflare's folder:
 
 ```bash
 node --test packages/plugin-mailflare-app-planka/tests/*.test.mjs

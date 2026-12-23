@@ -51,7 +51,7 @@ async function setup(t, { variables = { PLUGIN_ENCRYPTION_KEY: "a-key-only-for-t
 		return { status: response.status, data: await response.json() };
 	};
 	/** What a person does. */
-	const call = (who, method, path, body, origin) => send(who, method, `planka/${path}`, body, app.dispatchAppRoute, origin);
+	const call = (who, method, path, body, origin) => send(who, method, `planka/${path}`, body, (request) => app.dispatchAppRoute(request, ["planka", ...path.split("/")]), origin);
 	/** What only the primary administrator may change. */
 	const change = (who, method, path, body) => send(who, method, `plugins/mailflare-app-planka/${path}`, body, (request) => app.dispatchPluginRoute(env, request, "mailflare-app-planka", path.split("/")));
 	const adminKey = planka.makeKey(accounts.boss);

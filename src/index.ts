@@ -11,7 +11,7 @@ import { storeIn, storeOf } from "./server/store";
  */
 export default definePlugin({
 	id: "mailflare-app-planka",
-	version: "1.0.0",
+	version: "1.0.1",
 	mailflare: ">=0.6.5",
 	name: "Planka",
 	description: "Your Planka boards in the app menu, and cards made from emails.",
