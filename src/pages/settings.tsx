@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Alert, Badge, Button, confirmDestructive, confirmDialog, Field, Input, Panel, SectionHeading, Select, SkeletonRows, Table } from "@mailflare/plugin-sdk/host/design-system";
-import { api, plankaKey, usePlanka } from "../components/api";
+import { api, ApiError, plankaKey, usePlanka } from "../components/api";
 import { useStrings } from "../components/use-strings";
 import type { AdminOverview, AdminPerson } from "../types";
 
@@ -66,6 +66,8 @@ export default function PlankaSettings() {
 	const disconnect = useMutation({ mutationFn: () => api<{ keysLeft: number }>("admin/connection", "DELETE"), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["planka"] }) });
 	const overview = admin.data;
 	const connection = overview?.connection;
+	// This screen opens even while the app is off, and then nothing answers here.
+	const isOff = admin.error instanceof ApiError && admin.error.status === 404;
 
 	function show(next: AdminOverview) {
 		setChanging(false);
@@ -81,7 +83,7 @@ export default function PlankaSettings() {
 		<div className="space-y-6">
 			<p className="text-sm text-fg-muted">{t("admin.about")}</p>
 			{admin.isPending && <SkeletonRows count={3} />}
-			{admin.isError && <Alert tone="danger" role="alert">{admin.error.message}</Alert>}
+			{admin.isError && <Alert tone={isOff ? "warning" : "danger"} role="alert">{isOff ? t("admin.off") : admin.error.message}</Alert>}
 			{disconnect.error && <Alert tone="danger" role="alert">{disconnect.error.message}</Alert>}
 			{disconnect.data && <Alert tone={disconnect.data.keysLeft ? "warning" : "success"} role="status">{disconnect.data.keysLeft ? t("admin.keysLeft", { count: disconnect.data.keysLeft }) : t("admin.disconnected")}</Alert>}
 			{overview?.problem && <Alert tone="warning" role="alert">{overview.problem}</Alert>}

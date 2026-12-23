@@ -42,6 +42,7 @@
 		"archived": "Archived",
 		"emailCards": "Planka cards of this conversation",
 		"admin.about": "Connect your Planka once. Everyone then gets a key of their own automatically, the first time they use Planka here. They see and change only what Planka lets them.",
+		"admin.off": "Planka has to be on before you can connect it. Set PLUGIN_ENCRYPTION_KEY (16 characters or more) on the server. If it is set, press Enable under Updates → Installed.",
 		"admin.connection": "Connection",
 		"admin.url": "Planka address",
 		"admin.key": "API key of a Planka administrator",
