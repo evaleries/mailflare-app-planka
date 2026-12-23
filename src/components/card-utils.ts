@@ -35,6 +35,15 @@ export const momentToIso = (moment: string) => parseUserDateTimeLocal(moment)?.t
 export const dayToIso = (day: string) => momentToIso(`${day}T12:00`);
 export const isoToDay = (iso: string | null) => (iso ? isoToMoment(iso).slice(0, 10) : "");
 
+/** Whether a card has every word of a search in its name, labels, members or fields. */
+export function matchesSearch(card: BoardCard, board: Board, search: string): boolean {
+	const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+	if (!words.length) return true;
+	const names = [...board.labels.filter((label) => card.labels.includes(label.id)), ...board.members.filter((member) => card.members.includes(member.id))].map((entry) => entry.name);
+	const text = [card.name, ...names, ...card.fields].join(" ").toLowerCase();
+	return words.every((word) => text.includes(word));
+}
+
 const POSITION_GAP = 65_536;
 
 /** The position between two neighbours. Planka makes room when there is none left. */

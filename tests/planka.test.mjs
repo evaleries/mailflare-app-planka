@@ -274,11 +274,14 @@ test("changes reach Planka in its own words, with nothing it was not meant to ge
 	await call("ann", "PUT", field, { content: "  " });
 	await call("ann", "PATCH", "tasks/9", { done: true, assigneeId: null });
 	await call("ann", "POST", `cards/${id}/field-groups`, { sharedId: "6", position: 1 });
+	await call("ann", "POST", "task-lists/9/tasks", { linkedCardId: id, position: 1 });
+	assert.equal((await call("ann", "POST", "task-lists/9/tasks", { position: 1 })).status, 400);
 	assert.deepEqual(planka.changes, [
 		{ method: "PATCH", path: `/cards/${id}/custom-field-values/customFieldGroupId:7:customFieldId:8`, body: { content: "5 €" } },
 		{ method: "DELETE", path: `/cards/${id}/custom-field-values/customFieldGroupId:7:customFieldId:8`, body: {} },
 		{ method: "PATCH", path: "/tasks/9", body: { isCompleted: true, assigneeUserId: null } },
 		{ method: "POST", path: `/cards/${id}/custom-field-groups`, body: { baseCustomFieldGroupId: "6", position: 1 } },
+		{ method: "POST", path: "/task-lists/9/tasks", body: { linkedCardId: id, position: 1 } },
 	]);
 });
 
